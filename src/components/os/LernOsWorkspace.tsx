@@ -28,7 +28,14 @@ import { StundenplanApp } from '../apps/StundenplanApp';
 import { HomeWidgets } from './HomeWidgets';
 import { OsWindow } from './OsWindow';
 import { useOnlineStatus } from '../../hooks/usePWAInstall';
-import { getApiUrl, isEmbeddedApkHost, probeActiveApiBase, REMOTE_LERNOS_URL } from '../../lib/apiBase';
+import {
+  getApiUrl,
+  isApiReachable,
+  isEmbeddedApkHost,
+  probeActiveApiBase,
+  REMOTE_LERNOS_URL,
+  setCustomApiBase,
+} from '../../lib/apiBase';
 import {
   deleteMappeInCloud,
   subscribeCloudMappen,
@@ -83,7 +90,7 @@ import type {
 const LIGHT_WALLPAPER = '/src/assets/images/os_wallpaper_light_1796930751277.jpg';
 const DARK_WALLPAPER = '/src/assets/images/os_wallpaper_dark_1796930751911.jpg';
 const TIMETABLE_UPDATED_AT_KEY = 'lernos_timetable_updated_at_v1';
-const CURRENT_APP_VERSION = '1.0.7';
+const CURRENT_APP_VERSION = '1.0.8';
 
 interface LernOsWorkspaceProps {
   initialMode?: 'scanner' | 'tablet' | 'smartphone' | 'auto';
@@ -141,6 +148,7 @@ export const LernOsWorkspace: React.FC<LernOsWorkspaceProps> = ({
   } | null>(null);
 
   const [apiBaseReady, setApiBaseReady] = useState<boolean>(false);
+  const [apiProbeVersion, setApiProbeVersion] = useState<number>(0);
   const [authReady, setAuthReady] = useState<boolean>(false);
   const [googleUser, setGoogleUser] = useState<User | null>(null);
   const [googleAccessToken, setGoogleAccessToken] = useState<string | null>(null);
@@ -160,8 +168,13 @@ export const LernOsWorkspace: React.FC<LernOsWorkspaceProps> = ({
     void probeActiveApiBase()
       .then(async () => {
         if (!active) return;
+        const reachable = isApiReachable();
         setApiBaseReady(true);
-        if (isEmbeddedApkHost()) {
+        if (isEmbeddedApkHost() && !reachable) {
+          setLiveSyncState(navigator.onLine ? 'unreachable' : 'offline');
+          return;
+        }
+        if (isEmbeddedApkHost() && reachable) {
           try {
             const res = await fetch(getApiUrl('/api/app/version'), { cache: 'no-store' });
             if (res.ok) {
@@ -537,7 +550,21 @@ export const LernOsWorkspace: React.FC<LernOsWorkspaceProps> = ({
   ]);
 
   const pollLiveSync = useCallback(async () => {
-    if (!apiBaseReady || !effectiveSyncChannel || !isOnline) return;
+    if (!apiBaseReady || !effectiveSyncChannel) return;
+    if (!isOnline) {
+      setLiveSyncState('offline');
+      return;
+    }
+
+    if (isEmbeddedApkHost() && !isApiReachable()) {
+      await probeActiveApiBase();
+      if (!isApiReachable()) {
+        setLiveSyncState('unreachable');
+        return;
+      }
+      setApiProbeVersion((v) => v + 1);
+    }
+
     try {
       const [docsRes, ttRes, pairRes] = await Promise.all([
         fetch(
@@ -556,6 +583,10 @@ export const LernOsWorkspace: React.FC<LernOsWorkspaceProps> = ({
           )
         ),
       ]);
+
+      if (docsRes.ok || ttRes.ok || pairRes.ok) {
+        setLiveSyncState('connected');
+      }
 
       if (docsRes.ok) {
         const docsJson = (await docsRes.json()) as { docs?: Partial<ScannedDocRecord>[] };
@@ -590,7 +621,9 @@ export const LernOsWorkspace: React.FC<LernOsWorkspaceProps> = ({
         }
       }
     } catch {
-      // silent fallback poll retry
+      if (isEmbeddedApkHost() && !isApiReachable()) {
+        setLiveSyncState('unreachable');
+      }
     }
   }, [
     apiBaseReady,
@@ -601,12 +634,48 @@ export const LernOsWorkspace: React.FC<LernOsWorkspaceProps> = ({
     mergeIncomingTimetable,
   ]);
 
+  const recheckServerConnection = useCallback(
+    async (customUrl?: string): Promise<boolean> => {
+      if (customUrl !== undefined) {
+        setCustomApiBase(customUrl.trim() ? customUrl.trim() : null);
+      }
+      await probeActiveApiBase();
+      const reachable = isApiReachable();
+      setApiProbeVersion((v) => v + 1);
+
+      if (!navigator.onLine) {
+        setLiveSyncState('offline');
+        return false;
+      }
+      if (!reachable) {
+        setLiveSyncState('unreachable');
+        return false;
+      }
+
+      setLiveSyncState('reconnecting');
+      await pollLiveSync();
+      return true;
+    },
+    [pollLiveSync]
+  );
+
   // Persistent SSE + reconnection + wake/visibility fallback polling
   useEffect(() => {
     if (!apiBaseReady || !effectiveSyncChannel) return;
     if (!isOnline) {
       setLiveSyncState('offline');
       return;
+    }
+
+    if (isEmbeddedApkHost() && !isApiReachable()) {
+      setLiveSyncState('unreachable');
+      const handleOnlineRetry = () => {
+        void recheckServerConnection();
+      };
+      window.addEventListener('online', handleOnlineRetry);
+      return () => {
+        window.removeEventListener('online', handleOnlineRetry);
+      };
     }
 
     setLiveSyncState('reconnecting');
@@ -622,7 +691,13 @@ export const LernOsWorkspace: React.FC<LernOsWorkspaceProps> = ({
     };
 
     es.onerror = () => {
-      setLiveSyncState(navigator.onLine ? 'reconnecting' : 'offline');
+      if (!navigator.onLine) {
+        setLiveSyncState('offline');
+      } else if (isEmbeddedApkHost() && !isApiReachable()) {
+        setLiveSyncState('unreachable');
+      } else {
+        setLiveSyncState('reconnecting');
+      }
     };
 
     es.addEventListener('init', (evt) => {
@@ -743,6 +818,7 @@ export const LernOsWorkspace: React.FC<LernOsWorkspaceProps> = ({
     };
   }, [
     apiBaseReady,
+    apiProbeVersion,
     applyPairUpdate,
     dedicatedMobileMode,
     effectiveSyncChannel,
@@ -751,6 +827,7 @@ export const LernOsWorkspace: React.FC<LernOsWorkspaceProps> = ({
     mergeIncomingDoc,
     mergeIncomingTimetable,
     pollLiveSync,
+    recheckServerConnection,
     refreshScannedDocs,
   ]);
 
@@ -1159,6 +1236,7 @@ export const LernOsWorkspace: React.FC<LernOsWorkspaceProps> = ({
             }}
             onRespondPairRequest={handleRespondPairRequest}
             onForceSyncPoll={pollLiveSync}
+            onRecheckServer={recheckServerConnection}
             onFlushPendingDocs={flushPendingLocalDocs}
             onToggleDedicatedMobileMode={() => {
               setDedicatedMobileMode(false);
@@ -1458,6 +1536,7 @@ export const LernOsWorkspace: React.FC<LernOsWorkspaceProps> = ({
                 onOpenOrdner={() => openApp('ordner')}
                 onRespondPairRequest={handleRespondPairRequest}
                 onForceSyncPoll={pollLiveSync}
+                onRecheckServer={recheckServerConnection}
                 onFlushPendingDocs={flushPendingLocalDocs}
                 onToggleDedicatedMobileMode={() => setDedicatedMobileMode(true)}
               />
@@ -1640,6 +1719,7 @@ export const LernOsWorkspace: React.FC<LernOsWorkspaceProps> = ({
                         onOpenOrdner={() => openApp('ordner')}
                         onRespondPairRequest={handleRespondPairRequest}
                         onForceSyncPoll={pollLiveSync}
+                        onRecheckServer={recheckServerConnection}
                         onFlushPendingDocs={flushPendingLocalDocs}
                         onToggleDedicatedMobileMode={() => setDedicatedMobileMode(true)}
                       />

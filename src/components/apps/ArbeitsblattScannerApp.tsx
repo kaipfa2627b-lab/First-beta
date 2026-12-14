@@ -22,7 +22,14 @@ import {
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { useOnlineStatus } from '../../hooks/usePWAInstall';
-import { formatApiError, getApiUrl, isEmbeddedApkHost, REMOTE_LERNOS_URL } from '../../lib/apiBase';
+import {
+  buildChromeScannerUrl,
+  formatApiError,
+  getActiveRemoteBase,
+  getApiUrl,
+  getCustomApiBase,
+  isEmbeddedApkHost,
+} from '../../lib/apiBase';
 import { exportMappeNoteAsPdf, exportMappeNoteAsWord } from '../../lib/docExport';
 import {
   createGoogleDocFromScan,
@@ -47,7 +54,7 @@ import { PWAInstallButton } from '../os/PWAInstallButton';
 
 const HERO_IMAGE_PATH = '/src/assets/images/worksheet_scanner_hero_1796931379995.jpg';
 
-export type LiveSyncConnectionState = 'connected' | 'reconnecting' | 'offline';
+export type LiveSyncConnectionState = 'connected' | 'reconnecting' | 'offline' | 'unreachable';
 
 interface ArbeitsblattScannerAppProps {
   scannedDocs: ScannedDocRecord[];
@@ -75,6 +82,7 @@ interface ArbeitsblattScannerAppProps {
   onOpenOrdner?: () => void;
   onRespondPairRequest?: (req: LivePairRequest, accepted: boolean) => Promise<void>;
   onForceSyncPoll?: () => Promise<void>;
+  onRecheckServer?: (customUrl?: string) => Promise<boolean>;
   onFlushPendingDocs?: () => Promise<{ synced: number; remaining: number }>;
   onToggleDedicatedMobileMode: () => void;
 }
@@ -163,6 +171,7 @@ export const ArbeitsblattScannerApp: React.FC<ArbeitsblattScannerAppProps> = ({
   onOpenOrdner,
   onRespondPairRequest,
   onForceSyncPoll,
+  onRecheckServer,
   onFlushPendingDocs,
   onToggleDedicatedMobileMode,
 }) => {
@@ -192,6 +201,12 @@ export const ArbeitsblattScannerApp: React.FC<ArbeitsblattScannerAppProps> = ({
   );
   const [pairingBusy, setPairingBusy] = useState(false);
   const [syncBoxExpanded, setSyncBoxExpanded] = useState<boolean>(() => !isPhoneLayout);
+
+  // APK server connection check & optional custom published URL
+  const [recheckingServer, setRecheckingServer] = useState(false);
+  const [showCustomServerUrl, setShowCustomServerUrl] = useState(false);
+  const [customServerUrlInput, setCustomServerUrlInput] = useState(() => getCustomApiBase() || '');
+  const [serverCheckFeedback, setServerCheckFeedback] = useState<string | null>(null);
 
   // Direct staple to Mappe
   const [showStapleModal, setShowStapleModal] = useState(false);
@@ -773,11 +788,34 @@ export const ArbeitsblattScannerApp: React.FC<ArbeitsblattScannerAppProps> = ({
     (r) => r.status === 'pending' && r.fromDevice !== currentDeviceRole
   );
 
+  const chromeScannerHref = buildChromeScannerUrl(effectiveChannel);
+
+  const handleRecheckServer = async (overrideUrl?: string) => {
+    setRecheckingServer(true);
+    setServerCheckFeedback(null);
+    setErrorMsg(null);
+    try {
+      const ok = onRecheckServer ? await onRecheckServer(overrideUrl) : false;
+      if (ok) {
+        setSuccessMsg(`Verbunden mit ${getActiveRemoteBase()}.`);
+        setShowCustomServerUrl(false);
+      } else {
+        setServerCheckFeedback(
+          'Noch nicht erreichbar. Klicke im AI Studio auf Publish oder öffne den Scanner in Chrome.'
+        );
+      }
+    } finally {
+      setRecheckingServer(false);
+    }
+  };
+
   const liveStatusLabel =
     liveSyncState === 'connected'
       ? `Live verbunden · ${effectiveChannel}`
       : liveSyncState === 'reconnecting'
       ? `Verbinde… · ${effectiveChannel}`
+      : liveSyncState === 'unreachable'
+      ? `Server nicht veröffentlicht · ${effectiveChannel}`
       : `Offline · ${effectiveChannel}`;
 
   const liveDotClass =
@@ -830,14 +868,22 @@ export const ArbeitsblattScannerApp: React.FC<ArbeitsblattScannerAppProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {onForceSyncPoll && (
+            {(onForceSyncPoll || onRecheckServer) && (
               <button
                 type="button"
-                onClick={() => void onForceSyncPoll()}
-                title="Sofort abgleichen"
+                onClick={() =>
+                  void (liveSyncState === 'unreachable' && onRecheckServer
+                    ? handleRecheckServer()
+                    : onForceSyncPoll?.())
+                }
+                title="Verbindung prüfen & sofort abgleichen"
                 className="min-h-[40px] w-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center cursor-pointer"
               >
-                <RefreshCw className="w-4 h-4 text-slate-700 dark:text-slate-300" />
+                <RefreshCw
+                  className={`w-4 h-4 text-slate-700 dark:text-slate-300 ${
+                    recheckingServer ? 'animate-spin' : ''
+                  }`}
+                />
               </button>
             )}
             <button
@@ -901,7 +947,7 @@ export const ArbeitsblattScannerApp: React.FC<ArbeitsblattScannerAppProps> = ({
                   </span>
                   {embeddedApk ? (
                     <a
-                      href={`${REMOTE_LERNOS_URL}/?mode=scanner`}
+                      href={chromeScannerHref}
                       target="_blank"
                       rel="noreferrer"
                       className="min-h-[42px] max-w-full px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium inline-flex items-center justify-center text-center gap-2 whitespace-normal"
@@ -920,18 +966,23 @@ export const ArbeitsblattScannerApp: React.FC<ArbeitsblattScannerAppProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <PWAInstallButton compact={true} />
                 {!googleUser && (
-                  <input
-                    type="text"
-                    value={channelInput}
-                    onChange={(e) => setChannelInput(e.target.value)}
-                    onBlur={() => {
-                      const next = setSyncChannelCode(channelInput);
-                      setChannelInput(next);
-                      onSyncChannelChange(next);
-                    }}
-                    aria-label="Sync-Code"
-                    className="w-28 h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono-tabular uppercase"
-                  />
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Sync-Code:
+                    </span>
+                    <input
+                      type="text"
+                      value={channelInput}
+                      onChange={(e) => setChannelInput(e.target.value)}
+                      onBlur={() => {
+                        const next = setSyncChannelCode(channelInput);
+                        setChannelInput(next);
+                        onSyncChannelChange(next);
+                      }}
+                      aria-label="Sync-Code"
+                      className="w-32 h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono-tabular uppercase"
+                    />
+                  </div>
                 )}
               </div>
 
@@ -980,6 +1031,88 @@ export const ArbeitsblattScannerApp: React.FC<ArbeitsblattScannerAppProps> = ({
                     : 'Gerät koppeln & bestätigen'}
                 </button>
               </div>
+
+              {embeddedApk && (liveSyncState === 'unreachable' || showCustomServerUrl) && (
+                <div className="mt-2 p-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 space-y-2.5 text-xs">
+                  <div className="font-semibold text-amber-900 dark:text-amber-100">
+                    Server-Verbindung für APK-Live-Sync
+                  </div>
+                  <p className="text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed">
+                    Die APK erreicht den Live-Server erst nach <strong>Publish</strong> im AI
+                    Studio – oder du öffnest den Scanner direkt in Chrome.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={chromeScannerHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium inline-flex items-center gap-1.5"
+                    >
+                      <span>In Chrome öffnen</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                    <button
+                      type="button"
+                      disabled={recheckingServer}
+                      onClick={() => void handleRecheckServer()}
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 text-slate-800 dark:text-slate-100 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${recheckingServer ? 'animate-spin' : ''}`}
+                      />
+                      <span>{recheckingServer ? 'Prüfe…' : 'Verbindung prüfen'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowCustomServerUrl((v) => !v)}
+                      className="text-[11px] font-medium text-amber-900 dark:text-amber-200 underline cursor-pointer"
+                    >
+                      {showCustomServerUrl ? 'URL ausblenden' : 'Eigene App-URL'}
+                    </button>
+                  </div>
+
+                  {showCustomServerUrl && (
+                    <div className="space-y-1.5 pt-1">
+                      <input
+                        type="url"
+                        value={customServerUrlInput}
+                        onChange={(e) => setCustomServerUrlInput(e.target.value)}
+                        placeholder="https://deine-app.run.app"
+                        className="w-full h-9 px-2.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-xs font-mono-tabular"
+                      />
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={recheckingServer}
+                          onClick={() => void handleRecheckServer(customServerUrlInput)}
+                          className="h-8 px-3 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          URL speichern & testen
+                        </button>
+                        {getCustomApiBase() && (
+                          <button
+                            type="button"
+                            disabled={recheckingServer}
+                            onClick={() => {
+                              setCustomServerUrlInput('');
+                              void handleRecheckServer('');
+                            }}
+                            className="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-800 text-[11px] cursor-pointer"
+                          >
+                            Zurücksetzen
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {serverCheckFeedback && (
+                    <div className="text-[11px] text-rose-700 dark:text-rose-300">
+                      {serverCheckFeedback}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -1025,7 +1158,7 @@ export const ArbeitsblattScannerApp: React.FC<ArbeitsblattScannerAppProps> = ({
               </div>
               {embeddedApk && (
                 <a
-                  href={`${REMOTE_LERNOS_URL}/?mode=scanner`}
+                  href={chromeScannerHref}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 text-white font-medium"
@@ -1045,11 +1178,44 @@ export const ArbeitsblattScannerApp: React.FC<ArbeitsblattScannerAppProps> = ({
           )}
 
           {errorMsg && (
-            <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 p-3 text-xs text-rose-700 dark:text-rose-200 flex items-center justify-between gap-2">
-              <span>{errorMsg}</span>
-              <button type="button" onClick={() => setErrorMsg(null)} className="cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
+            <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 p-3 text-xs text-rose-700 dark:text-rose-200 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <span className="leading-relaxed">{errorMsg}</span>
+                <button
+                  type="button"
+                  onClick={() => setErrorMsg(null)}
+                  className="cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              {embeddedApk &&
+                /chrome|browser|publish|veröffentlicht|server|erreichbar/i.test(errorMsg) && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={chromeScannerHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium"
+                    >
+                      <span>In Chrome öffnen</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                    {onRecheckServer && (
+                      <button
+                        type="button"
+                        disabled={recheckingServer}
+                        onClick={() => void handleRecheckServer()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-rose-200 dark:border-rose-700 text-rose-700 dark:text-rose-200 font-medium cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${recheckingServer ? 'animate-spin' : ''}`}
+                        />
+                        <span>Erneut prüfen</span>
+                      </button>
+                    )}
+                  </div>
+                )}
             </div>
           )}
 
@@ -1227,7 +1393,7 @@ export const ArbeitsblattScannerApp: React.FC<ArbeitsblattScannerAppProps> = ({
             </div>
           ) : embeddedApk ? (
             <a
-              href={`${REMOTE_LERNOS_URL}/?mode=scanner`}
+              href={chromeScannerHref}
               target="_blank"
               rel="noreferrer"
               className="min-h-[40px] max-w-full px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium inline-flex items-center justify-center text-center gap-1.5 whitespace-normal"
@@ -1259,7 +1425,7 @@ export const ArbeitsblattScannerApp: React.FC<ArbeitsblattScannerAppProps> = ({
             <span>{authError}</span>
             {embeddedApk && (
               <a
-                href={`${REMOTE_LERNOS_URL}/?mode=scanner`}
+                href={chromeScannerHref}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 text-white font-medium"
@@ -1279,17 +1445,18 @@ export const ArbeitsblattScannerApp: React.FC<ArbeitsblattScannerAppProps> = ({
         <div className="px-4 py-2.5 bg-rose-50 dark:bg-rose-950/50 border-b border-rose-200 dark:border-rose-800 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-700 dark:text-rose-200 shrink-0">
           <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
             <span>{errorMsg}</span>
-            {embeddedApk && /chrome|browser|veröffentlicht|server/i.test(errorMsg) && (
-              <a
-                href={`${REMOTE_LERNOS_URL}/?mode=scanner`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 text-white font-medium shrink-0"
-              >
-                <span>In Chrome öffnen</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            )}
+            {embeddedApk &&
+              /chrome|browser|publish|veröffentlicht|server|erreichbar/i.test(errorMsg) && (
+                <a
+                  href={chromeScannerHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 text-white font-medium shrink-0"
+                >
+                  <span>In Chrome öffnen</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
           </div>
           <button type="button" onClick={() => setErrorMsg(null)} className="cursor-pointer shrink-0">
             <X className="w-4 h-4" />
@@ -1330,14 +1497,18 @@ export const ArbeitsblattScannerApp: React.FC<ArbeitsblattScannerAppProps> = ({
                 <span className="text-[11px] font-mono-tabular text-sky-600 dark:text-sky-400 truncate max-w-[110px]">
                   {effectiveChannel}
                 </span>
-                {onForceSyncPoll && (
+                {(onForceSyncPoll || onRecheckServer) && (
                   <button
                     type="button"
-                    onClick={() => void onForceSyncPoll()}
-                    title="Jetzt mit Tablet abgleichen"
+                    onClick={() =>
+                      void (liveSyncState === 'unreachable' && onRecheckServer
+                        ? handleRecheckServer()
+                        : onForceSyncPoll?.())
+                    }
+                    title="Verbindung prüfen & jetzt abgleichen"
                     className="p-1 rounded-md hover:bg-slate-200/70 dark:hover:bg-slate-700 text-slate-500 cursor-pointer"
                   >
-                    <RefreshCw className="w-3.5 h-3.5" />
+                    <RefreshCw className={`w-3.5 h-3.5 ${recheckingServer ? 'animate-spin' : ''}`} />
                   </button>
                 )}
                 {isPhoneLayout && (
@@ -1351,6 +1522,60 @@ export const ArbeitsblattScannerApp: React.FC<ArbeitsblattScannerAppProps> = ({
                 )}
               </div>
             </div>
+
+            {embeddedApk && liveSyncState === 'unreachable' && (
+              <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 space-y-2 text-[11px]">
+                <div className="text-amber-900 dark:text-amber-100 font-medium leading-snug">
+                  App-Server noch nicht veröffentlicht (Publish im AI Studio) — oder direkt in Chrome nutzen:
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <a
+                    href={chromeScannerHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-2.5 py-1 rounded-lg bg-sky-600 text-white font-medium inline-flex items-center gap-1"
+                  >
+                    <span>In Chrome öffnen</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                  <button
+                    type="button"
+                    disabled={recheckingServer}
+                    onClick={() => void handleRecheckServer()}
+                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 font-medium inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${recheckingServer ? 'animate-spin' : ''}`} />
+                    <span>Prüfen</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCustomServerUrl((v) => !v)}
+                    className="px-1.5 py-1 text-amber-900 dark:text-amber-200 underline cursor-pointer"
+                  >
+                    URL
+                  </button>
+                </div>
+                {showCustomServerUrl && (
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="url"
+                      value={customServerUrlInput}
+                      onChange={(e) => setCustomServerUrlInput(e.target.value)}
+                      placeholder="https://...run.app"
+                      className="flex-1 min-w-0 h-8 px-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-[11px] font-mono-tabular"
+                    />
+                    <button
+                      type="button"
+                      disabled={recheckingServer}
+                      onClick={() => void handleRecheckServer(customServerUrlInput)}
+                      className="h-8 px-2.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-[11px] font-semibold cursor-pointer shrink-0"
+                    >
+                      OK
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {syncBoxExpanded && (
               <>
@@ -1770,7 +1995,7 @@ export const ArbeitsblattScannerApp: React.FC<ArbeitsblattScannerAppProps> = ({
                     </>
                   ) : embeddedApk ? (
                     <a
-                      href={`${REMOTE_LERNOS_URL}/?mode=scanner`}
+                      href={chromeScannerHref}
                       target="_blank"
                       rel="noreferrer"
                       className="min-h-[40px] max-w-full px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium inline-flex items-center justify-center text-center gap-1.5 whitespace-normal"

@@ -74,7 +74,7 @@ interface LiveTimetablePayload {
   updatedAt: number;
 }
 
-const CURRENT_APP_VERSION = '1.0.7';
+const CURRENT_APP_VERSION = '1.0.8';
 
 interface LivePairRequest {
   requestId: string;

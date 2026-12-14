@@ -32,10 +32,19 @@ export function getLastProbeIssue(): 'auth_proxy' | 'offline' | 'unreachable' | 
   return lastProbeIssue;
 }
 
+export function getCustomApiBase(): string | null {
+  try {
+    return localStorage.getItem(CUSTOM_API_BASE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function setCustomApiBase(url: string | null): void {
   try {
     if (!url || !url.trim()) {
       localStorage.removeItem(CUSTOM_API_BASE_KEY);
+      activeRemoteBase = REMOTE_LERNOS_URL;
     } else {
       const cleaned = url.trim().replace(/\/+$/, '');
       if (/^https?:\/\/[^\s"'<>]+$/i.test(cleaned)) {
@@ -46,6 +55,16 @@ export function setCustomApiBase(url: string | null): void {
   } catch {
     // ignore storage errors
   }
+}
+
+export function buildChromeScannerUrl(channel?: string): string {
+  const base = lastProbeReachable ? activeRemoteBase : REMOTE_LERNOS_URL;
+  const params = new URLSearchParams();
+  params.set('mode', 'scanner');
+  if (channel && channel.trim() && !channel.includes('@')) {
+    params.set('channel', channel.trim().toUpperCase());
+  }
+  return `${base}/?${params.toString()}`;
 }
 
 export function formatApiError(err: unknown, embeddedApk: boolean): string {
@@ -59,7 +78,7 @@ export function formatApiError(err: unknown, embeddedApk: boolean): string {
       return 'Keine Internetverbindung auf diesem Gerät.';
     }
     if (embeddedApk) {
-      return 'Server nicht erreichbar (APK-WebView benötigt eine veröffentlichte App-URL oder Nutzung im Chrome-Browser).';
+      return 'App-Server noch nicht öffentlich erreichbar. Klicke im AI Studio auf Publish oder öffne den Scanner direkt in Chrome.';
     }
     return 'Server-Verbindung fehlgeschlagen. Bitte kurz prüfen und erneut versuchen.';
   }
@@ -80,12 +99,7 @@ export async function probeActiveApiBase(): Promise<string> {
     return activeRemoteBase;
   }
 
-  let customBase: string | null = null;
-  try {
-    customBase = localStorage.getItem(CUSTOM_API_BASE_KEY);
-  } catch {
-    customBase = null;
-  }
+  const customBase = getCustomApiBase();
 
   const candidates = [customBase, SHARED_LERNOS_URL, REMOTE_LERNOS_URL].filter(
     (v, i, arr): v is string => Boolean(v) && arr.indexOf(v) === i

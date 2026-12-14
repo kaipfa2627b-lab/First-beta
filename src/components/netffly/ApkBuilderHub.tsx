@@ -114,9 +114,9 @@ export const ApkBuilderHub: React.FC<ApkBuilderHubProps> = ({
         headers: {
           'Content-Type': 'application/vnd.android.package-archive',
           'x-apk-filename': file.name,
-          'x-apk-version': '1.0.7',
+          'x-apk-version': '1.0.8',
           'x-apk-min-android': 'Android 7.0+',
-          'x-apk-changelog': encodeURIComponent(`LernOS ${target} v1.0.7`),
+          'x-apk-changelog': encodeURIComponent(`LernOS ${target} v1.0.8`),
         },
         body: buffer,
       });
@@ -315,7 +315,7 @@ export const ApkBuilderHub: React.FC<ApkBuilderHubProps> = ({
                     </div>
                     <div className="text-right font-mono-tabular">
                       <div className="text-[11px] text-zinc-400">{item.packageId}</div>
-                      <div className="text-[11px] text-zinc-500">v{st?.version || '1.0.7'}</div>
+                      <div className="text-[11px] text-zinc-500">v{st?.version || '1.0.8'}</div>
                     </div>
                   </div>
 

@@ -1,10 +1,10 @@
 {
   "target": "scanner",
   "fileName": "LernOS-Scanner.apk",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "minAndroid": "Android 7.0+",
-  "changelog": "Gesamtupdate v1.0.7: Cloud-Sync & Pairing-Bestätigung, Auto-Update-Check, Collegeblock/Ordner/Scanner/Stundenplan Upgrades.",
-  "sizeBytes": 7184962,
-  "sha256": "2c2c8ba4606fea8c1b1298ea5dcd76e1985c7d997e26a9325891b40343b69eff",
-  "uploadedAt": 1797250373736
+  "changelog": "Gesamtupdate v1.0.8: Cloud-Sync & Pairing-Bestätigung, Auto-Update-Check, Collegeblock/Ordner/Scanner/Stundenplan Upgrades.",
+  "sizeBytes": 8159937,
+  "sha256": "02ced87e025c617255358fb735eb177fb1dbfe3009a7372b777c65207a9fac8f",
+  "uploadedAt": 1797252802411
 }

@@ -90,7 +90,7 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "revision": "b023b96de6fabc4185d15d197a32b1c7"
   }, {
     "url": "index.html",
-    "revision": "7ddb22d54ba9d203de01668d4597ec54"
+    "revision": "b278213aacfe6f9469e0ff4a9246f584"
   }, {
     "url": "icon.svg",
     "revision": "d928126b5c85b55a52e4d07300305376"
@@ -119,10 +119,13 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "assets/pdf.worker.min-CIqJB0yW.mjs",
     "revision": null
   }, {
-    "url": "assets/index-C3mB0pNy.css",
+    "url": "assets/index-Ce837D_t.js",
     "revision": null
   }, {
-    "url": "assets/index-C-tc-fup.js",
+    "url": "assets/index-BYCmXb_t.css",
+    "revision": null
+  }, {
+    "url": "assets/aistudio/Screenshot_20261214_134608_LernOS_Scanner_f882ab11.jpg",
     "revision": null
   }, {
     "url": "assets/aistudio/Screenshot_20261214_084800_Opera_6117648d.jpg",

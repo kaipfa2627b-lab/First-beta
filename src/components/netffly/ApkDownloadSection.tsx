@@ -42,7 +42,7 @@ export const ApkDownloadSection: React.FC<ApkDownloadSectionProps> = ({
   onStatusChanged,
 }) => {
   const [showUploadPanel, setShowUploadPanel] = useState(false);
-  const [versionInput, setVersionInput] = useState('1.0.7');
+  const [versionInput, setVersionInput] = useState('1.0.8');
   const [minAndroidInput, setMinAndroidInput] = useState('Android 9.0+');
   const [changelogInput, setChangelogInput] = useState(
     'Direktes Android-Release für Smartphone und Tablet.'
@@ -84,7 +84,7 @@ export const ApkDownloadSection: React.FC<ApkDownloadSectionProps> = ({
         headers: {
           'Content-Type': 'application/vnd.android.package-archive',
           'x-apk-filename': file.name,
-          'x-apk-version': versionInput.trim() || '1.0.7',
+          'x-apk-version': versionInput.trim() || '1.0.8',
           'x-apk-min-android': minAndroidInput.trim() || 'Android 9.0+',
           'x-apk-changelog': encodeURIComponent(
             changelogInput.trim() || 'Direktes Android-Release.'
@@ -339,7 +339,7 @@ export const ApkDownloadSection: React.FC<ApkDownloadSectionProps> = ({
                       type="text"
                       value={versionInput}
                       onChange={(e) => setVersionInput(e.target.value)}
-                      placeholder="1.0.7"
+                      placeholder="1.0.8"
                       className="w-full h-11 px-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white font-mono-tabular focus:outline-none focus:border-rose-500"
                     />
                   </div>

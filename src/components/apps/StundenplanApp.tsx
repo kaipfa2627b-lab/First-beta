@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { getApiUrl } from '../../lib/apiBase';
+import { normalizeHexColor, SUBJECT_COLOR_PALETTE } from '../../lib/colors';
 import {
   getLiveScheduleStatus,
   getTodayScheduleDay,
@@ -31,16 +32,7 @@ import {
 } from '../../lib/storage';
 import type { ScheduleDay, ScheduleEntry } from '../../types/os';
 
-const SUBJECT_COLORS = [
-  '#0284C7',
-  '#059669',
-  '#D97706',
-  '#7C3AED',
-  '#DC2626',
-  '#0D9488',
-  '#E11D48',
-  '#4F46E5',
-];
+const SUBJECT_COLORS = SUBJECT_COLOR_PALETTE;
 
 function normalizeTimeString(raw: string): string | null {
   const cleaned = raw.trim().replace(/[.,]/g, ':');
@@ -272,6 +264,7 @@ export const StundenplanApp: React.FC<StundenplanAppProps> = ({
       ce: editingEntry.ce?.trim() || undefined,
       room: editingEntry.room.trim(),
       teacher: editingEntry.teacher.trim(),
+      color: normalizeHexColor(editingEntry.color, SUBJECT_COLORS[0]),
       note: editingEntry.note?.trim() || undefined,
     });
     setEditingEntry(null);
@@ -1124,23 +1117,62 @@ export const StundenplanApp: React.FC<StundenplanAppProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">
-                  Farbe
-                </label>
-                <div className="flex items-center gap-2">
-                  {SUBJECT_COLORS.map((hex) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      onClick={() => setEditingEntry({ ...editingEntry, color: hex })}
-                      className={`w-7 h-7 rounded-full border-2 transition-transform cursor-pointer ${
-                        editingEntry.color === hex
-                          ? 'scale-110 border-slate-900 dark:border-white'
-                          : 'border-transparent'
-                      }`}
-                      style={{ backgroundColor: hex }}
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Farbe ({SUBJECT_COLORS.length} Farben + frei wählbar)
+                  </label>
+                  <span className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400 uppercase">
+                    {normalizeHexColor(editingEntry.color, SUBJECT_COLORS[0])}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {SUBJECT_COLORS.map((hex) => {
+                    const selected =
+                      normalizeHexColor(editingEntry.color, SUBJECT_COLORS[0]) === hex.toUpperCase();
+                    return (
+                      <button
+                        key={hex}
+                        type="button"
+                        aria-label={`Farbe ${hex}`}
+                        onClick={() => setEditingEntry({ ...editingEntry, color: hex })}
+                        className={`w-7 h-7 rounded-full border-2 transition-transform cursor-pointer flex items-center justify-center ${
+                          selected
+                            ? 'scale-110 border-slate-900 dark:border-white ring-2 ring-sky-500/40'
+                            : 'border-white/60 dark:border-slate-800 hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: hex }}
+                      >
+                        {selected && <Check className="w-3.5 h-3.5 text-white drop-shadow" />}
+                      </button>
+                    );
+                  })}
+
+                  <label
+                    title="Eigene Wunschfarbe wählen"
+                    className="h-7 px-2.5 rounded-full border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span
+                      className="w-3.5 h-3.5 rounded-full border border-slate-300 dark:border-slate-600 shrink-0"
+                      style={{
+                        backgroundColor: normalizeHexColor(
+                          editingEntry.color,
+                          SUBJECT_COLORS[0]
+                        ),
+                      }}
                     />
-                  ))}
+                    <span>Frei</span>
+                    <input
+                      type="color"
+                      value={normalizeHexColor(editingEntry.color, SUBJECT_COLORS[0])}
+                      onChange={(e) =>
+                        setEditingEntry({
+                          ...editingEntry,
+                          color: normalizeHexColor(e.target.value, SUBJECT_COLORS[0]),
+                        })
+                      }
+                      className="sr-only"
+                    />
+                  </label>
                 </div>
               </div>
             </div>

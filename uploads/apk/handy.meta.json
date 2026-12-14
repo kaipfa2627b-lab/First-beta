@@ -1,10 +1,10 @@
 {
   "target": "handy",
   "fileName": "LernOS-Handy.apk",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "minAndroid": "Android 7.0+",
-  "changelog": "Gesamtupdate v1.0.7: Cloud-Sync & Pairing-Bestätigung, Auto-Update-Check, Collegeblock/Ordner/Scanner/Stundenplan Upgrades.",
-  "sizeBytes": 7184962,
-  "sha256": "64315de5eaef842fd9faad5545650a037d2e18dd3bb4b4ec3fc4b3acad8019e5",
-  "uploadedAt": 1797250375117
+  "changelog": "Gesamtupdate v1.0.8: Cloud-Sync & Pairing-Bestätigung, Auto-Update-Check, Collegeblock/Ordner/Scanner/Stundenplan Upgrades.",
+  "sizeBytes": 8159937,
+  "sha256": "070cc5a9afb118622de20587ec464fef0f7617ad50d30d912a705df17b4f0b2c",
+  "uploadedAt": 1797252803929
 }

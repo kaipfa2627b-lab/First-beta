@@ -42,7 +42,7 @@ interface HomeWidgetsProps {
   scannedDocs: ScannedDocRecord[];
   now: Date;
   isPhoneLayout: boolean;
-  liveSyncState?: 'connected' | 'reconnecting' | 'offline';
+  liveSyncState?: 'connected' | 'reconnecting' | 'offline' | 'unreachable';
   syncChannel?: string;
   pairedDeviceLabel?: string | null;
   onOpenApp: (app: AppId) => void;
@@ -656,6 +656,8 @@ export const HomeWidgets: React.FC<HomeWidgetsProps> = ({
                       ? `Gekoppelt: ${pairedDeviceLabel}`
                       : liveSyncState === 'connected'
                       ? 'Empfangsbereit'
+                      : liveSyncState === 'unreachable'
+                      ? 'App nicht veröffentlicht'
                       : liveSyncState === 'offline'
                       ? 'Offline'
                       : 'Verbinde…'}

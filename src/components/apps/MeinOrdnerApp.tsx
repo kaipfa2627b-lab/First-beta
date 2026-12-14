@@ -20,6 +20,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { normalizeHexColor, SUBJECT_COLOR_PALETTE } from '../../lib/colors';
 import { renderNotebookPageToDataUrl } from '../../lib/collegeblockRenderer';
 import {
   exportDataUrlFile,
@@ -43,16 +44,7 @@ import type {
   ScheduleEntry,
 } from '../../types/os';
 
-const MAPPE_COLORS = [
-  '#0284C7',
-  '#059669',
-  '#D97706',
-  '#7C3AED',
-  '#DC2626',
-  '#0D9488',
-  '#E11D48',
-  '#4F46E5',
-];
+const MAPPE_COLORS = SUBJECT_COLOR_PALETTE;
 
 export interface ScheduleMappeSuggestion {
   key: string;
@@ -282,6 +274,7 @@ export const MeinOrdnerApp: React.FC<MeinOrdnerAppProps> = ({
     const ceClean = formCe.trim() || 'CE';
     const teacherClean = formTeacher.trim() || 'Ohne Lehrkraft';
     const subjectClean = formSubject.trim() || ceClean;
+    const colorClean = normalizeHexColor(formColor, MAPPE_COLORS[0]);
 
     if (editingMappeId) {
       const existing = mappen.find((m) => m.id === editingMappeId);
@@ -291,7 +284,7 @@ export const MeinOrdnerApp: React.FC<MeinOrdnerAppProps> = ({
         ce: ceClean,
         subject: subjectClean,
         teacher: teacherClean,
-        color: formColor,
+        color: colorClean,
         updatedAt: Date.now(),
       };
       await saveMappe(updated);
@@ -307,7 +300,7 @@ export const MeinOrdnerApp: React.FC<MeinOrdnerAppProps> = ({
       ce: ceClean,
       subject: subjectClean,
       teacher: teacherClean,
-      color: formColor,
+      color: colorClean,
       notes: [],
       createdAt: Date.now(),
       updatedAt: Date.now(),
@@ -1365,23 +1358,52 @@ export const MeinOrdnerApp: React.FC<MeinOrdnerAppProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">
-                  Mappen-Farbe
-                </label>
-                <div className="flex items-center gap-2">
-                  {MAPPE_COLORS.map((hex) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      onClick={() => setFormColor(hex)}
-                      className={`w-7 h-7 rounded-full border-2 transition-transform cursor-pointer ${
-                        formColor === hex
-                          ? 'scale-110 border-slate-900 dark:border-white'
-                          : 'border-transparent'
-                      }`}
-                      style={{ backgroundColor: hex }}
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Mappen-Farbe ({MAPPE_COLORS.length} Farben + frei wählbar)
+                  </label>
+                  <span className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400 uppercase">
+                    {normalizeHexColor(formColor, MAPPE_COLORS[0])}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {MAPPE_COLORS.map((hex) => {
+                    const selected =
+                      normalizeHexColor(formColor, MAPPE_COLORS[0]) === hex.toUpperCase();
+                    return (
+                      <button
+                        key={hex}
+                        type="button"
+                        aria-label={`Farbe ${hex}`}
+                        onClick={() => setFormColor(hex)}
+                        className={`w-7 h-7 rounded-full border-2 transition-transform cursor-pointer flex items-center justify-center ${
+                          selected
+                            ? 'scale-110 border-slate-900 dark:border-white ring-2 ring-sky-500/40'
+                            : 'border-white/60 dark:border-slate-800 hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: hex }}
+                      >
+                        {selected && <Check className="w-3.5 h-3.5 text-white drop-shadow" />}
+                      </button>
+                    );
+                  })}
+
+                  <label
+                    title="Eigene Wunschfarbe wählen"
+                    className="h-7 px-2.5 rounded-full border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span
+                      className="w-3.5 h-3.5 rounded-full border border-slate-300 dark:border-slate-600 shrink-0"
+                      style={{ backgroundColor: normalizeHexColor(formColor, MAPPE_COLORS[0]) }}
                     />
-                  ))}
+                    <span>Frei</span>
+                    <input
+                      type="color"
+                      value={normalizeHexColor(formColor, MAPPE_COLORS[0])}
+                      onChange={(e) => setFormColor(normalizeHexColor(e.target.value, MAPPE_COLORS[0]))}
+                      className="sr-only"
+                    />
+                  </label>
                 </div>
               </div>
             </div>

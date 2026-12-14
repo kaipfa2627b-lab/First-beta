@@ -451,6 +451,15 @@ export const DEFAULT_PERMANENT_SYNC_CHANNEL = 'PFA-26-27B';
 
 export function getSyncChannelCode(): string {
   try {
+    if (typeof window !== 'undefined') {
+      const urlParam = new URLSearchParams(window.location.search).get('channel');
+      if (urlParam && urlParam.trim()) {
+        const cleanParam = urlParam.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+        if (cleanParam) {
+          return setSyncChannelCode(cleanParam);
+        }
+      }
+    }
     const isCustom = localStorage.getItem(SYNC_CHANNEL_CUSTOM_KEY) === '1';
     const existing = localStorage.getItem(SYNC_CHANNEL_KEY);
     if (isCustom && existing && existing.trim()) {
@@ -598,7 +607,7 @@ export async function exportLernPaketBackup(): Promise<LernPaketBackup> {
 
   return {
     format: 'lernos-backup-v1',
-    appVersion: '1.0.7',
+    appVersion: '1.0.8',
     exportedAt: Date.now(),
     syncChannel: getSyncChannelCode(),
     settings: loadOsSettings(),
