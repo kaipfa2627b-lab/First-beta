@@ -1,0 +1,10 @@
+{
+  "target": "tablet",
+  "fileName": "LernOS-Tablet.apk",
+  "version": "1.0.7",
+  "minAndroid": "Android 7.0+",
+  "changelog": "Gesamtupdate v1.0.7: Cloud-Sync & Pairing-Bestätigung, Auto-Update-Check, Collegeblock/Ordner/Scanner/Stundenplan Upgrades.",
+  "sizeBytes": 7184962,
+  "sha256": "03fa1833abf763ccb496e47b6536598e3f5ea7927af7553e34cb09db60f8896f",
+  "uploadedAt": 1797250374441
+}

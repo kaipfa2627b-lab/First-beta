@@ -1,0 +1,134 @@
+export const REMOTE_LERNOS_URL =
+  'https://ais-dev-cdzwdwuevmr5uwixlo7z4q-132271661984.europe-west1.run.app';
+
+export const SHARED_LERNOS_URL =
+  'https://ais-pre-cdzwdwuevmr5uwixlo7z4q-132271661984.europe-west1.run.app';
+
+const CUSTOM_API_BASE_KEY = 'lernos_api_base_override';
+
+let activeRemoteBase = REMOTE_LERNOS_URL;
+let lastProbeReachable = false;
+let lastProbeIssue: 'auth_proxy' | 'offline' | 'unreachable' | null = null;
+
+export function isEmbeddedApkHost(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.location.hostname === 'appassets.lernos.local'
+  );
+}
+
+export function getActiveRemoteBase(): string {
+  return activeRemoteBase;
+}
+
+export function isApiReachable(): boolean {
+  if (!isEmbeddedApkHost()) {
+    return typeof navigator === 'undefined' ? true : navigator.onLine;
+  }
+  return lastProbeReachable;
+}
+
+export function getLastProbeIssue(): 'auth_proxy' | 'offline' | 'unreachable' | null {
+  return lastProbeIssue;
+}
+
+export function setCustomApiBase(url: string | null): void {
+  try {
+    if (!url || !url.trim()) {
+      localStorage.removeItem(CUSTOM_API_BASE_KEY);
+    } else {
+      const cleaned = url.trim().replace(/\/+$/, '');
+      if (/^https?:\/\/[^\s"'<>]+$/i.test(cleaned)) {
+        localStorage.setItem(CUSTOM_API_BASE_KEY, cleaned);
+        activeRemoteBase = cleaned;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function formatApiError(err: unknown, embeddedApk: boolean): string {
+  const raw = err instanceof Error ? err.message : String(err || '');
+  const isNetworkFailure =
+    err instanceof TypeError ||
+    /failed to fetch|networkerror|load failed|network request failed/i.test(raw);
+
+  if (isNetworkFailure) {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return 'Keine Internetverbindung auf diesem Gerät.';
+    }
+    if (embeddedApk) {
+      return 'Server nicht erreichbar (APK-WebView benötigt eine veröffentlichte App-URL oder Nutzung im Chrome-Browser).';
+    }
+    return 'Server-Verbindung fehlgeschlagen. Bitte kurz prüfen und erneut versuchen.';
+  }
+
+  return raw || 'Unbekannter Verbindungsfehler.';
+}
+
+export async function probeActiveApiBase(): Promise<string> {
+  if (!isEmbeddedApkHost()) {
+    lastProbeReachable = typeof navigator === 'undefined' ? true : navigator.onLine;
+    lastProbeIssue = lastProbeReachable ? null : 'offline';
+    return typeof window !== 'undefined' ? window.location.origin : REMOTE_LERNOS_URL;
+  }
+
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    lastProbeReachable = false;
+    lastProbeIssue = 'offline';
+    return activeRemoteBase;
+  }
+
+  let customBase: string | null = null;
+  try {
+    customBase = localStorage.getItem(CUSTOM_API_BASE_KEY);
+  } catch {
+    customBase = null;
+  }
+
+  const candidates = [customBase, SHARED_LERNOS_URL, REMOTE_LERNOS_URL].filter(
+    (v, i, arr): v is string => Boolean(v) && arr.indexOf(v) === i
+  );
+
+  let sawCorsOrRedirect = false;
+
+  for (const base of candidates) {
+    try {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 4500);
+      const res = await fetch(`${base}/api/health`, {
+        method: 'GET',
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      window.clearTimeout(timer);
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && ct.includes('application/json')) {
+        const json = (await res.json()) as { ok?: boolean };
+        if (json.ok) {
+          activeRemoteBase = base;
+          lastProbeReachable = true;
+          lastProbeIssue = null;
+          return base;
+        }
+      } else if (res.status === 302 || res.status === 401 || res.status === 403 || res.redirected) {
+        sawCorsOrRedirect = true;
+      }
+    } catch {
+      sawCorsOrRedirect = true;
+    }
+  }
+
+  lastProbeReachable = false;
+  lastProbeIssue = sawCorsOrRedirect ? 'auth_proxy' : 'unreachable';
+  return activeRemoteBase;
+}
+
+export function getApiUrl(path: string): string {
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  if (isEmbeddedApkHost()) {
+    return `${activeRemoteBase}${normalized}`;
+  }
+  return normalized;
+}

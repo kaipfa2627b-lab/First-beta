@@ -1,0 +1,258 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated LernOS user profile stored strictly in owner-scoped path.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "ScheduleEntry": {
+      "title": "ScheduleEntry",
+      "description": "Weekly timetable entry belonging to an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "day": {
+          "type": "integer"
+        },
+        "startTime": {
+          "type": "string",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "maxLength": 5
+        },
+        "endTime": {
+          "type": "string",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "maxLength": 5
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ce": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "room": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "teacher": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "maxLength": 7
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "day", "startTime", "endTime", "subject", "room", "teacher", "color", "createdAt", "updatedAt"]
+    },
+    "ScannedDoc": {
+      "title": "ScannedDoc",
+      "description": "AI-extracted worksheet text and Google Docs metadata synced to Cloud Firestore (no base64 blobs).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 100000
+        },
+        "sourceDevice": {
+          "type": "string",
+          "enum": ["smartphone", "tablet"],
+          "maxLength": 20
+        },
+        "syncStatus": {
+          "type": "string",
+          "enum": ["local", "pending", "scanning", "synced", "docs_linked"],
+          "maxLength": 20
+        },
+        "googleDocId": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "googleDocUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "subject", "content", "sourceDevice", "syncStatus", "createdAt", "updatedAt"]
+    },
+    "OrdnerMappe": {
+      "title": "OrdnerMappe",
+      "description": "Subject folder (CE - Lehrer) stored under the authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ce": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "teacher": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "maxLength": 7
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "ce", "subject", "teacher", "color", "createdAt", "updatedAt"]
+    },
+    "MappeNote": {
+      "title": "MappeNote",
+      "description": "Note belonging to a parent OrdnerMappe subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "mappeId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "attachmentType": {
+          "type": "string",
+          "enum": ["note", "collegeblock", "scan", "pdf", "doc"],
+          "maxLength": 20
+        },
+        "notebookName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "pageNumber": {
+          "type": "integer"
+        },
+        "attachmentName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "mappeId", "title", "content", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner-only user profile document."
+    },
+    "/users/{userId}/scheduleEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/ScheduleEntry" },
+      "description": "User-owned timetable lessons synced across devices."
+    },
+    "/users/{userId}/scannedDocs/{docId}": {
+      "schema": { "$ref": "#/entities/ScannedDoc" },
+      "description": "User-owned AI-scanned worksheet documents."
+    },
+    "/users/{userId}/mappen/{mappeId}": {
+      "schema": { "$ref": "#/entities/OrdnerMappe" },
+      "description": "User-owned CE subject folders."
+    },
+    "/users/{userId}/mappen/{mappeId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/MappeNote" },
+      "description": "Notes stored inside a user's CE subject folder."
+    }
+  }
+}
